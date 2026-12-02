@@ -1,82 +1,40 @@
-// Sunsprout Acres — main.js
-// Boot and the frame loop: build the season, wire the canvas to input.js, and draw with
-// render.js. With ?shot=start|play|end the game opens on a fixed scene from shots.js
-// (that is how the screenshots are taken); otherwise it opens on the title screen.
+// main.js — boots Sunsprout Acres.
+// Normal visits start a fresh season on the title screen; a ?shot=<scene>
+// visit builds one of the maker's deterministic screenshot scenes instead
+// and holds it perfectly still, so the screenshots are the real game.
 
-import { createGame } from './state.js';
-import { draw } from './render.js';
-import { handleClick, handleKey, plotAtPoint } from './input.js';
-import { fillDemoGarden, setupShot } from './shots.js';
+import { createNewSeason, tickEffects } from './gardenState.js';
+import { buildScreenshotScene } from './screenshotScenes.js';
+import { drawGardenScene } from './renderGarden.js';
+import { drawInterface } from './renderInterface.js';
+import { attachPlayerInput } from './playerInput.js';
 
-const canvas = document.getElementById('game');
+const canvas = document.getElementById('game-canvas');
 const ctx = canvas.getContext('2d');
-const status = document.getElementById('status');
-const params = new URLSearchParams(location.search);
-const seed = Number(params.get('seed') || 1) || 1;
-const shot = params.get('shot');
+const params = new URLSearchParams(window.location.search);
+const shotName = params.get('shot');
+const seed = Number(params.get('seed') || '20261202');
 
-const ui = { tool: 'plant', seedId: 'radish', hover: -1, wateringPlot: -1, wateringSince: 0 };
+let state = shotName ? buildScreenshotScene(shotName, seed) : createNewSeason(seed);
+let seasonCounter = 0;
 
-const game = {
-  state: createGame(seed),
-  ui,
-  start() {
-    game.state = createGame(seed);
-    game.state.started = true;
-  },
-  restart() {
-    game.state = createGame(seed + game.state.totalHarvested + 7);
-    game.state.started = true;
-  },
-};
-
-if (shot) {
-  const shotUi = setupShot(game.state, shot);
-  ui.tool = shotUi.tool;
-  ui.seedId = shotUi.seedId;
-  ui.wateringPlot = shotUi.wateringPlot;
-} else {
-  // The title screen floats over a garden already in full leaf.
-  fillDemoGarden(game.state);
-  game.state.day = 12;
+function restartSeason() {
+  seasonCounter += 1;
+  const fresh = createNewSeason(seed + seasonCounter * 7919);
+  fresh.phase = 'playing';
+  state = fresh;
 }
 
-function toCanvasCoords(event) {
-  const rect = canvas.getBoundingClientRect();
-  return {
-    x: (event.clientX - rect.left) * (canvas.width / rect.width),
-    y: (event.clientY - rect.top) * (canvas.height / rect.height),
-  };
+attachPlayerInput(canvas, () => state, restartSeason);
+
+let frame = 0;
+function renderLoop() {
+  frame += 1;
+  if (!shotName) tickEffects(state);
+  const shownFrame = shotName ? 30 : frame;
+  drawGardenScene(ctx, state, shownFrame);
+  drawInterface(ctx, state);
+  window.requestAnimationFrame(renderLoop);
 }
 
-canvas.addEventListener('click', (event) => {
-  const { x, y } = toCanvasCoords(event);
-  const before = ui.wateringPlot;
-  handleClick(game, x, y);
-  if (ui.wateringPlot !== before) ui.wateringSince = performance.now();
-});
-canvas.addEventListener('mousemove', (event) => {
-  const { x, y } = toCanvasCoords(event);
-  ui.hover = plotAtPoint(x, y, game.state.plots.length);
-});
-window.addEventListener('keydown', (event) => {
-  if (event.key === ' ') event.preventDefault();
-  handleKey(game, event.key);
-});
-
-let lastStatus = '';
-function frame(now) {
-  const t = shot ? 1200 : now;
-  if (!shot && ui.wateringPlot >= 0 && now - ui.wateringSince > 900) ui.wateringPlot = -1;
-  draw(ctx, game.state, ui, t);
-  const s = game.state;
-  const text = s.over
-    ? `Season over. Gold banked ${s.gold}.`
-    : `Day ${s.day} of ${s.seasonDays}. Gold ${s.gold}. ${s.message || ''}`;
-  if (text !== lastStatus) {
-    status.textContent = text;
-    lastStatus = text;
-  }
-  requestAnimationFrame(frame);
-}
-requestAnimationFrame(frame);
+window.requestAnimationFrame(renderLoop);

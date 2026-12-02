@@ -4,8 +4,9 @@
 // game/ and screenshots/ from beside this file to /output and writes /output/dossier.json, the
 // summary the judge reads, with the vendored make.fun library. The game: tend 24 soil beds for
 // one 28-day spring season — buy seeds, plant, water, watch the weather, harvest and sell — with
-// six crops on different schedules, soil moisture that carries between days, and a season-end
-// gold target. Put the 3 screenshots in screenshots/ (the first by name is the cover) and run it.
+// six crops on four different payoff schedules, soil moisture that carries between days, rain
+// that waters for free, a Flower Show week that pays extra for sunflowers, and a season-end
+// gold target. Put the 4 screenshots in screenshots/ (the first by name is the cover) and run it.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
